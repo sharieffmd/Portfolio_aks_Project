@@ -23,7 +23,7 @@ resource "azurerm_kubernetes_cluster" "aks" {
 
   default_node_pool {
     name                 = var.node_pool_name
-    vm_size              = "Standard_DS2_v2"
+    vm_size              = "Standard_D2_v5"
     auto_scaling_enabled = true
     min_count            = 1
     max_count            = 2
