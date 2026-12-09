@@ -22,20 +22,20 @@ resource "azurerm_kubernetes_cluster" "aks" {
   }
 
   default_node_pool {
-    name                = var.node_pool_name
-    vm_size             = "Standard_DS2_v2"
+    name                 = var.node_pool_name
+    vm_size              = "Standard_DS2_v2"
     auto_scaling_enabled = true
-    min_count           = 1
-    max_count           = 2
-    os_disk_size_gb     = 30
-    type                = "VirtualMachineScaleSets"
+    min_count            = 1
+    max_count            = 2
+    os_disk_size_gb      = 30
+    type                 = "VirtualMachineScaleSets"
   }
 
   linux_profile {
     admin_username = "azureuser"
 
     ssh_key {
-      key_data = trimspace(file(var.ssh_public_key))
+      key_data = trimspace(file(pathexpand(var.ssh_public_key)))
     }
   }
 

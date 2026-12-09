@@ -4,6 +4,6 @@ terraform {
     storage_account_name = "portfolioaksstate2026"
     container_name       = "tfstate"
     key                  = "dev.terraform.tfstate"
-    use_azuread_auth    = true
+    use_azuread_auth     = true
   }
 }
