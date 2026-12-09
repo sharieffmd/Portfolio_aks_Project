@@ -11,3 +11,12 @@ module "aks" {
   node_pool_name      = var.node_pool_name
   ssh_public_key      = var.ssh_public_key
 }
+
+
+module "acr" {
+  source = "../modules/acr"
+
+  acr_name            = "portfolioaksacr2026"
+  resource_group_name = data.azurerm_resource_group.dev.name
+  location            = var.location
+}
