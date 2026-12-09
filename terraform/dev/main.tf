@@ -1,3 +1,13 @@
 data "azurerm_resource_group" "dev" {
   name = var.resource_group_name
 }
+
+module "aks" {
+  source = "../modules/aks"
+
+  location            = var.location
+  resource_group_name = data.azurerm_resource_group.dev.name
+  cluster_name        = var.cluster_name
+  node_pool_name      = var.node_pool_name
+  ssh_public_key      = var.ssh_public_key
+}

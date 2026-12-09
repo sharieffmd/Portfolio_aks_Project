@@ -21,3 +21,8 @@ variable "node_pool_name" {
   type        = string
   default     = "system"
 }
+
+variable "ssh_public_key" {
+  description = "Path to AKS SSH public key"
+  type        = string
+}
