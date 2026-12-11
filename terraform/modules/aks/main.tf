@@ -8,6 +8,7 @@ resource "azurerm_kubernetes_cluster" "aks" {
   location            = var.location
   resource_group_name = var.resource_group_name
   dns_prefix          = var.cluster_name
+  oidc_issuer_enabled = true
 
   kubernetes_version = data.azurerm_kubernetes_service_versions.current.latest_version
 
@@ -29,6 +30,11 @@ resource "azurerm_kubernetes_cluster" "aks" {
     max_count            = 2
     os_disk_size_gb      = 30
     type                 = "VirtualMachineScaleSets"
+    upgrade_settings {
+    drain_timeout_in_minutes      = 0
+    max_surge                     = "10%"
+    node_soak_duration_in_minutes = 0
+}
   }
 
   linux_profile {
