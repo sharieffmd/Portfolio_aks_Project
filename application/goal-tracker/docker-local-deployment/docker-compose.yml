@@ -34,7 +34,8 @@ services:
       - SSL=disable
       - PORT=8080
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     networks:
       - goal-tracker-network
     restart: unless-stopped
@@ -48,6 +49,11 @@ services:
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
       - POSTGRES_DB=goalsdb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d goalsdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
