@@ -1,3 +1,4 @@
+
 trigger:
   branches:
     include:
@@ -24,15 +25,14 @@ variables:
   SERVICE_CONNECTION: 'sc-portfolio-aks-wif'
 
 steps:
-  # Download the SSH public key from Azure DevOps Secure Files
+  # Download the SSH public key
   - task: DownloadSecureFile@1
     name: sshPublicKey
     displayName: 'Download AKS SSH public key'
     inputs:
       secureFile: 'portfolio-aks-dev.pub'
 
-  
-  # Install the same Terraform version used locally
+  # Install Terraform
   - task: Bash@3
     displayName: 'Install Terraform'
     inputs:
@@ -40,25 +40,18 @@ steps:
       script: |
         set -e
 
-        # Create a separate temporary installation directory
         INSTALL_DIR="$(mktemp -d)"
 
-        # Download Terraform
         curl -fsSLo "$INSTALL_DIR/terraform.zip" \
           "https://releases.hashicorp.com/terraform/$(TF_VERSION)/terraform_$(TF_VERSION)_linux_amd64.zip"
 
-        # Extract Terraform outside the repository
         unzip -o "$INSTALL_DIR/terraform.zip" -d "$INSTALL_DIR"
 
-        # Install Terraform executable
         sudo install "$INSTALL_DIR/terraform" /usr/local/bin/terraform
 
-        # Verify installation
         terraform version
 
-        # Clean up temporary files
         rm -rf "$INSTALL_DIR"
-
 
   # Authenticate to Azure and run Terraform checks and plan
   - task: AzureCLI@2
@@ -90,11 +83,24 @@ steps:
         terraform -chdir=terraform/dev validate -no-color
 
         echo "Generating Terraform plan..."
+
+        mkdir -p "$(Build.ArtifactStagingDirectory)"
+
         terraform -chdir=terraform/dev plan \
           -input=false \
           -no-color \
+          -out="$(Build.ArtifactStagingDirectory)/tfplan" \
           -var="ssh_public_key=${SSH_PUBLIC_KEY_PATH}"
 
+        echo "Terraform plan saved successfully."
         echo "Terraform plan completed. No apply was performed."
     env:
       SSH_PUBLIC_KEY_PATH: $(sshPublicKey.secureFilePath)
+
+  # Publish Terraform plan as pipeline artifact
+  - task: PublishPipelineArtifact@1
+    displayName: 'Publish Terraform Plan'
+    inputs:
+      targetPath: '$(Build.ArtifactStagingDirectory)/tfplan'
+      artifact: 'terraform-plan'
+      publishLocation: 'pipeline'
