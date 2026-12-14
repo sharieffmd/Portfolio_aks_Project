@@ -31,28 +31,33 @@ steps:
     inputs:
       secureFile: 'portfolio-aks-dev.pub'
 
-  # Install the same Terraform version used locally
   
-set -e
+  # Install the same Terraform version used locally
+  - task: Bash@3
+    displayName: 'Install Terraform'
+    inputs:
+      targetType: inline
+      script: |
+        set -e
 
-# Create a separate temporary installation directory
-INSTALL_DIR="$(mktemp -d)"
+        # Create a separate temporary installation directory
+        INSTALL_DIR="$(mktemp -d)"
 
-# Download Terraform
-curl -fsSLo "$INSTALL_DIR/terraform.zip" \
-  "https://releases.hashicorp.com/terraform/$(TF_VERSION)/terraform_$(TF_VERSION)_linux_amd64.zip"
+        # Download Terraform
+        curl -fsSLo "$INSTALL_DIR/terraform.zip" \
+          "https://releases.hashicorp.com/terraform/$(TF_VERSION)/terraform_$(TF_VERSION)_linux_amd64.zip"
 
-# Extract Terraform outside the repository
-unzip -o "$INSTALL_DIR/terraform.zip" -d "$INSTALL_DIR"
+        # Extract Terraform outside the repository
+        unzip -o "$INSTALL_DIR/terraform.zip" -d "$INSTALL_DIR"
 
-# Install Terraform executable
-sudo install "$INSTALL_DIR/terraform" /usr/local/bin/terraform
+        # Install Terraform executable
+        sudo install "$INSTALL_DIR/terraform" /usr/local/bin/terraform
 
-# Verify installation
-terraform version
+        # Verify installation
+        terraform version
 
-# Clean up temporary files
-rm -rf "$INSTALL_DIR"
+        # Clean up temporary files
+        rm -rf "$INSTALL_DIR"
 
 
   # Authenticate to Azure and run Terraform checks and plan
