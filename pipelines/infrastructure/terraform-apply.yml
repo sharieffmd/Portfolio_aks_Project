@@ -1,0 +1,95 @@
+
+trigger: none
+pr: none
+
+pool:
+  vmImage: ubuntu-latest
+
+resources:
+  pipelines:
+    - pipeline: terraformPlan
+      source: sharieffmd.Portfolio_aks_Project
+      branch: main
+      trigger: none
+
+variables:
+  TF_VERSION: '1.17.2'
+  SERVICE_CONNECTION: 'sc-portfolio-aks-wif'
+
+stages:
+  - stage: TerraformApply
+    displayName: 'Terraform Apply - Dev'
+
+    jobs:
+      - deployment: ApplyTerraform
+        displayName: 'Apply approved Terraform plan'
+        environment: 'terraform-dev-approval'
+
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+
+                - download: none
+
+                - download: terraformPlan
+                  artifact: terraform-plan
+
+                - task: Bash@3
+                  displayName: 'Install Terraform'
+                  inputs:
+                    targetType: inline
+                    script: |
+                      set -e
+
+                      INSTALL_DIR="$(mktemp -d)"
+
+                      curl -fsSLo "$INSTALL_DIR/terraform.zip" \
+                        "https://releases.hashicorp.com/terraform/$(TF_VERSION)/terraform_$(TF_VERSION)_linux_amd64.zip"
+
+                      unzip -o "$INSTALL_DIR/terraform.zip" -d "$INSTALL_DIR"
+                      sudo install "$INSTALL_DIR/terraform" /usr/local/bin/terraform
+
+                      terraform version
+                      rm -rf "$INSTALL_DIR"
+
+                - task: AzureCLI@2
+                  displayName: 'Apply saved Terraform plan'
+                  inputs:
+                    azureSubscription: '$(SERVICE_CONNECTION)'
+                    addSpnToEnvironment: true
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      set -euo pipefail
+
+                      export ARM_USE_OIDC=true
+                      export ARM_USE_CLI=false
+                      export ARM_USE_AZUREAD=true
+                      export ARM_CLIENT_ID="$servicePrincipalId"
+                      export ARM_TENANT_ID="$tenantId"
+                      export ARM_SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
+                      export ARM_OIDC_TOKEN="$idToken"
+
+                      PLAN_FILE="$(Pipeline.Workspace)/terraformPlan/terraform-plan/tfplan"
+
+                      if [ ! -f "$PLAN_FILE" ]; then
+                        echo "ERROR: Saved Terraform plan not found."
+                        exit 1
+                      fi
+
+                      echo "Initializing Terraform backend..."
+
+                      terraform -chdir=terraform/dev init \
+                        -input=false \
+                        -no-color
+
+                      echo "Applying the previously generated Terraform plan..."
+
+                      terraform -chdir=terraform/dev apply \
+                        -input=false \
+                        -no-color \
+                        "$PLAN_FILE"
+
+                      echo "Terraform apply completed."
