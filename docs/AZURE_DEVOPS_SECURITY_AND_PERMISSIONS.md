@@ -271,32 +271,7 @@ described above.
   pipeline          authorization                               public key
   -------------------------------------------------------------------------------
 
-## 10. Current implementation status
-
-The following items were confirmed during project setup:
-
--   Azure Resource Manager service connection `sc-portfolio-aks-wif`
-    created with Workload Identity Federation.
--   Contributor assigned to the service principal at
-    `rg-portfolio-aks-dev`.
--   Storage Blob Data Contributor assigned to the service principal at
-    `portfolioaksstate2026`.
--   AcrPush assigned to the service principal at `portfolioaksacr2026`.
--   SSH public key uploaded to Azure DevOps Secure Files.
--   Terraform pipeline authorized to use the service connection and
-    secure file.
--   AKS kubelet identity has AcrPull on `portfolioaksacr2026`.
--   Terraform Plan pipeline successfully initialized the remote backend,
-    validated the configuration, and generated a plan.
--   The successful plan reported:
-    `No changes. Your infrastructure matches the configuration.`
--   The Plan pipeline was updated to save and publish the
-    `terraform-plan` artifact.
-
-The separate Terraform Apply pipeline and its approval gate are the next
-implementation steps; they are not yet complete.
-
-## 11. Key concepts to remember
+## 10. Key concepts to remember
 
   -----------------------------------------------------------------------
   Concept                             Meaning
