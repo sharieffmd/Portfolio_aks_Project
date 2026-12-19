@@ -1,0 +1,9 @@
+apiVersion: v2
+name: goal-tracker
+description: Helm chart for the Goal Tracker application on Azure Kubernetes Service
+
+type: application
+
+version: 0.1.0
+appVersion: "v1.0"
+
