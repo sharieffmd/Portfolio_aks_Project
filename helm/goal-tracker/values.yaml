@@ -25,6 +25,9 @@ frontend:
     limits:
       cpu: 500m
       memory: 256Mi
+      enabled: true
+  # Keep all existing frontend settings below
+
 
 # Backend
 backend:
@@ -52,6 +55,8 @@ backend:
     limits:
       cpu: 500m
       memory: 256Mi
+      enabled: true
+  # Keep all existing backend settings below
 
 # PostgreSQL
 postgres:
@@ -76,3 +81,5 @@ postgres:
     limits:
       cpu: 500m
       memory: 512Mi
+      enabled: true
+  # Keep all existing postgres settings below
