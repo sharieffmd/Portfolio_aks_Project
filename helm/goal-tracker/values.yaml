@@ -6,6 +6,8 @@ fullnameOverride: ""
 
 # Frontend
 frontend:
+  enabled: true
+  # Keep all existing frontend settings below
   replicaCount: 1
   image:
     repository: portfolioaksacr2026.azurecr.io/goal-tracker-frontend
@@ -25,12 +27,11 @@ frontend:
     limits:
       cpu: 500m
       memory: 256Mi
-      enabled: true
-  # Keep all existing frontend settings below
-
 
 # Backend
 backend:
+  enabled: true
+  # Keep all existing backend settings below
   replicaCount: 1
   image:
     repository: portfolioaksacr2026.azurecr.io/goal-tracker-backend
@@ -55,12 +56,12 @@ backend:
     limits:
       cpu: 500m
       memory: 256Mi
-      enabled: true
-  # Keep all existing backend settings below
+  
 
 # PostgreSQL
 postgres:
   enabled: true
+  # Keep all existing postgres settings below
   image:
     repository: postgres
     tag: "15"
@@ -81,5 +82,4 @@ postgres:
     limits:
       cpu: 500m
       memory: 512Mi
-      enabled: true
-  # Keep all existing postgres settings below
+      
