@@ -1,0 +1,23 @@
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: goal-tracker
+  namespace: argocd
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/sharieffmd/Portfolio_aks_Project.git
+    targetRevision: main
+    path: helm/goal-tracker
+    helm:
+      releaseName: goal-tracker
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: goal-tracker
+
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=false
