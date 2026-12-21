@@ -32,7 +32,7 @@ frontend:
 backend:
   enabled: true
   # Keep all existing backend settings below
-  replicaCount: 2
+  replicaCount: 1
   image:
     repository: portfolioaksacr2026.azurecr.io/goal-tracker-backend
     tag: "v1.0"
