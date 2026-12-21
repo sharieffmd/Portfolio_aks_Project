@@ -1,0 +1,7 @@
+- Argo CD automated sync configuration.
+- Self-heal demonstration using manual kubectl scale.
+- Git-driven backend scale-up.
+- Git-driven backend scale-down.
+- Argo CD deployment history and commit IDs.
+- Kubernetes Pod and Deployment verification.
+- Prune disabled to protect persistent resources.
