@@ -1,0 +1,134 @@
+
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - application/goal-tracker/**
+      - pipelines/application/application-ci.yml
+
+pr:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - application/goal-tracker/**
+      - pipelines/application/application-ci.yml
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  SERVICE_CONNECTION: 'sc-portfolio-aks-wif'
+  ACR_NAME: 'portfolioaksacr2026'
+  FRONTEND_IMAGE: 'goal-tracker-frontend'
+  BACKEND_IMAGE: 'goal-tracker-backend'
+  IMAGE_TAG: '$(Build.BuildId)'
+
+steps:
+  # 1. Checkout source code
+  - checkout: self
+
+  # 2. Frontend dependency installation and validation
+  - task: NodeTool@0
+    displayName: 'Install Node.js 18'
+    inputs:
+      versionSpec: '18.x'
+
+  - script: |
+      cd application/goal-tracker/frontend
+      npm ci
+      node --check server.js
+    displayName: 'Install and validate frontend'
+
+  # 3. Backend validation and build
+  - task: GoTool@0
+    displayName: 'Install Go 1.23'
+    inputs:
+      version: '1.23.0'
+
+  - script: |
+      cd application/goal-tracker/backend
+      go mod download
+      go test ./...
+      go vet ./...
+      go build -o backend-app .
+    displayName: 'Test, analyse and build backend'
+
+  # 4. SonarQube integration
+  # Add SonarQubePrepare, SonarQubeAnalyze and
+  # SonarQubePublish here after configuring the service connection.
+  # No SonarQube server or service connection is configured currently.
+
+  # 5. Build, scan and push Docker images to ACR
+  - task: AzureCLI@2
+    displayName: 'Build, scan and push images to ACR'
+    inputs:
+      azureSubscription: '$(SERVICE_CONNECTION)'
+      scriptType: bash
+      scriptLocation: inlineScript
+      inlineScript: |
+        set -euo pipefail
+
+        ACR_LOGIN_SERVER="$(ACR_NAME).azurecr.io"
+
+        echo "Logging in to Azure Container Registry..."
+        az acr login --name "$(ACR_NAME)"
+
+        echo "Installing Trivy..."
+        sudo apt-get update
+        sudo apt-get install -y wget apt-transport-https gnupg lsb-release
+
+        wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key \
+          | sudo gpg --dearmor -o /usr/share/keyrings/trivy.gpg
+
+        echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb $(lsb_release -sc) main" \
+          | sudo tee /etc/apt/sources.list.d/trivy.list
+
+        sudo apt-get update
+        sudo apt-get install -y trivy
+
+        trivy --version
+
+        echo "Scanning application source..."
+        trivy fs \
+          --scanners vuln,secret,misconfig \
+          --severity HIGH,CRITICAL \
+          --exit-code 0 \
+          application/goal-tracker
+
+        echo "Building frontend image..."
+        docker build \
+          -t "$ACR_LOGIN_SERVER/$(FRONTEND_IMAGE):$(IMAGE_TAG)" \
+          -f application/goal-tracker/frontend/Dockerfile \
+          application/goal-tracker/frontend
+
+        echo "Building backend image..."
+        docker build \
+          -t "$ACR_LOGIN_SERVER/$(BACKEND_IMAGE):$(IMAGE_TAG)" \
+          -f application/goal-tracker/backend/Dockerfile \
+          application/goal-tracker/backend
+
+        echo "Scanning frontend image..."
+        trivy image \
+          --severity HIGH,CRITICAL \
+          --exit-code 0 \
+          "$ACR_LOGIN_SERVER/$(FRONTEND_IMAGE):$(IMAGE_TAG)"
+
+        echo "Scanning backend image..."
+        trivy image \
+          --severity HIGH,CRITICAL \
+          --exit-code 0 \
+          "$ACR_LOGIN_SERVER/$(BACKEND_IMAGE):$(IMAGE_TAG)"
+
+        echo "Pushing frontend image..."
+        docker push "$ACR_LOGIN_SERVER/$(FRONTEND_IMAGE):$(IMAGE_TAG)"
+
+        echo "Pushing backend image..."
+        docker push "$ACR_LOGIN_SERVER/$(BACKEND_IMAGE):$(IMAGE_TAG)"
+
+        echo "Images successfully pushed:"
+        echo "$ACR_LOGIN_SERVER/$(FRONTEND_IMAGE):$(IMAGE_TAG)"
+        echo "$ACR_LOGIN_SERVER/$(BACKEND_IMAGE):$(IMAGE_TAG)"
