@@ -16,8 +16,7 @@ pr:
       - pipelines/application/application-ci.yml
 pool:
   vmImage: ubuntu-latest
-pool:
-  vmImage: ubuntu-latest
+
 variables:
   - group: vg-portfolio-github
   - name: SERVICE_CONNECTION
