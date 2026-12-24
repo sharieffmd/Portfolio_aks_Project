@@ -16,7 +16,7 @@ frontend:
       maxUnavailable: 0
   image:
     repository: portfolioaksacr2026.azurecr.io/goal-tracker-frontend
-    tag: "11"
+    tag: "10"
     pullPolicy: IfNotPresent
   service:
     type: LoadBalancer
