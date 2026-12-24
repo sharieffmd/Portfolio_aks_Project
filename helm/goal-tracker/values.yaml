@@ -9,6 +9,11 @@ frontend:
   enabled: true
   # Keep all existing frontend settings below
   replicaCount: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   image:
     repository: portfolioaksacr2026.azurecr.io/goal-tracker-frontend
     tag: "9"

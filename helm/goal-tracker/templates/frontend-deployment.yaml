@@ -7,6 +7,11 @@ metadata:
     app: goal-tracker-frontend
 spec:
   replicas: {{ .Values.frontend.replicaCount }}
+  strategy:
+    type: {{ .Values.frontend.strategy.type }}
+    rollingUpdate:
+      maxSurge: {{ .Values.frontend.strategy.rollingUpdate.maxSurge }}
+      maxUnavailable: {{ .Values.frontend.strategy.rollingUpdate.maxUnavailable }}
   selector:
     matchLabels:
       app: goal-tracker-frontend
