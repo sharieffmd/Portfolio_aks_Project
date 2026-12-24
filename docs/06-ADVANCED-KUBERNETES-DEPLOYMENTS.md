@@ -291,3 +291,54 @@ Failed requests: 0
 ---
 
 **Next strategy:** Rollback – demonstrate how to recover from an unsuccessful application release while keeping Argo CD as the GitOps deployment manager.
+
+
+Completed.
+
+## 2. Rollback Strategy – GitOps-Based Rollback
+
+### Objective
+Demonstrate how to roll back an application to a previously
+working version using Git and Argo CD.
+
+### Implementation
+- Previous frontend image: tag 10
+- Current frontend image: tag 11
+- Updated frontend image tag in Helm values.yaml from 11 to 10.
+- Backend remained at tag 11.
+- PostgreSQL remained at tag 15.
+- Committed the change as a486bab.
+- Pushed the commit to GitHub main.
+
+### Verification
+- Argo CD: Synced
+- Argo CD Health: Healthy
+- Live frontend image: tag 10
+- Kubernetes rollout: Successfully rolled out
+- Application HTTP response: 200 OK
+- Application version: RollingUpdate Demo v2
+
+### Important Learning
+In a GitOps-managed environment, rollback can be
+performed by reverting the desired configuration in Git.
+
+Argo CD detects the Git change and reconciles the
+Kubernetes resources automatically.
+
+Git remains the source of truth.
+
+### Rollback Commands
+
+kubectl rollout history deployment/goal-tracker-frontend -n goal-tracker
+
+kubectl rollout history deployment/goal-tracker-frontend -n goal-tracker --revision=3
+
+kubectl rollout status deployment/goal-tracker-frontend -n goal-tracker
+
+kubectl get application goal-tracker -n argocd
+
+### Result
+Successfully restored the previous frontend version
+through GitOps without manually changing the live Deployment.
+
+
