@@ -1,0 +1,18 @@
+{{- if .Values.frontendGreen.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: goal-tracker-frontend-green
+  labels:
+    app: goal-tracker-frontend-green
+    deployment: green
+spec:
+  type: ClusterIP
+  selector:
+    app: goal-tracker-frontend-green
+  ports:
+    - name: http
+      port: {{ .Values.frontendGreen.service.port }}
+      targetPort: 3000
+      protocol: TCP
+{{- end }}

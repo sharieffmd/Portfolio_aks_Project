@@ -1,0 +1,47 @@
+{{- if .Values.frontendGreen.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: goal-tracker-frontend-green
+  labels:
+    app: goal-tracker-frontend-green
+    deployment: green
+spec:
+  replicas: {{ .Values.frontendGreen.replicaCount }}
+  selector:
+    matchLabels:
+      app: goal-tracker-frontend-green
+  template:
+    metadata:
+      labels:
+        app: goal-tracker-frontend-green
+        deployment: green
+    spec:
+      containers:
+        - name: frontend
+          image: "{{ .Values.frontendGreen.image.repository }}:{{ .Values.frontendGreen.image.tag }}"
+          imagePullPolicy: {{ .Values.frontendGreen.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          env:
+            - name: PORT
+              value: {{ .Values.frontendGreen.env.PORT | quote }}
+            - name: BACKEND_URL
+              value: {{ .Values.frontendGreen.env.BACKEND_URL | quote }}
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.frontendGreen.resources | nindent 12 }}
+{{- end }}

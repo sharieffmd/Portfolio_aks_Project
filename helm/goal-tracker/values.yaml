@@ -33,6 +33,27 @@ frontend:
       cpu: 500m
       memory: 256Mi
 
+# Green Frontend - Blue-Green Deployment
+frontendGreen:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: portfolioaksacr2026.azurecr.io/goal-tracker-frontend
+    tag: "11"
+    pullPolicy: IfNotPresent
+  service:
+    port: 3000
+  env:
+    PORT: "3000"
+    BACKEND_URL: "http://goal-tracker-backend:8080"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
 # Backend
 backend:
   enabled: true
