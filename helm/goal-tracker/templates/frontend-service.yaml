@@ -8,7 +8,7 @@ metadata:
 spec:
   type: LoadBalancer
   selector:
-    app: goal-tracker-frontend
+    app: {{ ternary "goal-tracker-frontend-green" "goal-tracker-frontend" (eq .Values.frontend.activeColor "green") }}
   ports:
     - name: http
       port: 80
