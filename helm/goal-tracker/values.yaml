@@ -8,7 +8,7 @@ fullnameOverride: ""
 frontend:
   enabled: true
   # Keep all existing frontend settings below
-  activeColor: blue
+  activeColor: green
   replicaCount: 1
   strategy:
     type: RollingUpdate
