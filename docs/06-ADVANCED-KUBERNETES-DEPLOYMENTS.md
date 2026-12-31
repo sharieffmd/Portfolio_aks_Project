@@ -1081,4 +1081,372 @@ This demonstrated controlled production traffic switching and rollback without r
 
 ---
 
-**Next strategy:** Canary Deployment – gradually introduce a new application version to production traffic while monitoring its behaviour before completing the rollout.
+## 4. Canary Deployment – Azure AKS Gateway API
+
+### 4.1 Objective
+
+Implement and validate Canary deployment on Azure Kubernetes Service (AKS) using Kubernetes Gateway API.
+
+Gradually introduce a new application version to production traffic while keeping the existing version available.
+
+For this implementation:
+- Blue frontend represents the existing version (v2).
+- Green frontend represents the new version (v3).
+- Gateway API distributes traffic between both frontend services.
+- Initial traffic distribution: 90% Blue and 10% Green.
+
+**Implementation approach:** Gateway and HTTPRoute resources were created and managed manually using Kubernetes manifests and `kubectl apply`. They are not managed through Helm or Argo CD.
+
+### 4.2 Gateway API Enablement on AKS
+
+First, verified whether Gateway API resources were available:
+
+```powershell
+kubectl get crd | Select-String gateway.networking.k8s.io
+kubectl get gatewayclass
+```
+
+Gateway API CRDs were not initially available.
+
+Enabled the AKS App Routing Istio Gateway API implementation:
+
+```powershell
+az aks approuting gateway istio enable --resource-group rg-portfolio-aks-dev --name aks-portfolio-dev
+```
+
+Enabled Gateway API on the AKS cluster:
+
+```powershell
+az aks update --resource-group rg-portfolio-aks-dev --name aks-portfolio-dev --enable-gateway-api
+```
+
+Verified Gateway API resources:
+
+```powershell
+kubectl get gatewayclass
+kubectl get crd | Select-String gateway.networking.k8s.io
+```
+
+The following GatewayClass was available and accepted:
+
+```text
+approuting-istio
+Controller: istio.aks.azure.com/gateway-controller
+Accepted: True
+```
+
+Verified Istio control plane:
+
+```powershell
+kubectl get pods -n aks-istio-system
+```
+
+Istio control plane Pods were running successfully.
+
+### 4.3 Gateway Configuration
+
+Created the directory:
+
+```text
+kubernetes/
+└── gateway/
+    ├── gateway.yaml
+    └── canary-httproute.yaml
+```
+
+Created `kubernetes/gateway/gateway.yaml`:
+
+```yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: goal-tracker-gateway
+  namespace: goal-tracker
+spec:
+  gatewayClassName: approuting-istio
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: Same
+```
+
+Applied the Gateway:
+
+```powershell
+kubectl apply -f .\kubernetes\gateway\gateway.yaml
+```
+
+Verified:
+
+```powershell
+kubectl get gateway -n goal-tracker
+```
+
+Gateway programming status:
+
+```text
+PROGRAMMED: True
+```
+
+The Gateway received the following public IP:
+
+```text
+20.235.193.141
+```
+
+The AKS Gateway implementation provisioned an Envoy LoadBalancer Service.
+
+Verified:
+
+```powershell
+kubectl get svc -n goal-tracker
+```
+
+The Gateway Service was available with external IP `20.235.193.141`.
+
+### 4.4 HTTPRoute Configuration – Canary Traffic Split
+
+Created `kubernetes/gateway/canary-httproute.yaml`:
+
+```yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: goal-tracker-canary
+  namespace: goal-tracker
+spec:
+  parentRefs:
+    - name: goal-tracker-gateway
+  rules:
+    - backendRefs:
+        - name: goal-tracker-frontend
+          port: 80
+          weight: 90
+        - name: goal-tracker-frontend-green
+          port: 3000
+          weight: 10
+```
+
+Applied the HTTPRoute:
+
+```powershell
+kubectl apply -f .\kubernetes\gateway\canary-httproute.yaml
+```
+
+Verified:
+
+```powershell
+kubectl get httproute -n goal-tracker
+kubectl describe httproute goal-tracker-canary -n goal-tracker
+```
+
+Observed conditions:
+
+```text
+Accepted: True
+Message: Route was valid
+
+ResolvedRefs: True
+Message: All references resolved
+```
+
+### 4.5 Traffic Routing Architecture
+
+The Canary implementation uses the existing Blue and Green frontend services.
+
+| Component | Service | Port | Application |
+|---|---|---:|---|
+| Blue | goal-tracker-frontend | 80 | v2 |
+| Green | goal-tracker-frontend-green | 3000 | v3 |
+
+The HTTPRoute distributes incoming traffic as follows:
+
+| Environment | Traffic weight |
+|---|---:|
+| Blue – Existing version | 90% |
+| Green – Canary version | 10% |
+
+Traffic flow:
+
+```text
+Client
+  |
+  v
+Gateway API – Public IP 20.235.193.141
+  |
+  v
+Istio / Envoy Gateway
+  |
+  v
+HTTPRoute – Canary Traffic Distribution
+  |
+  +-----------------------+
+  |                       |
+  v                       v
+Blue Service          Green Service
+90% traffic           10% traffic
+  |                       |
+  v                       v
+Blue Frontend          Green Frontend
+Demo v2                Demo v3
+```
+
+Both frontend environments continue using the shared backend and PostgreSQL database.
+
+### 4.6 Canary Traffic Validation
+
+Gateway API public endpoint:
+
+```text
+http://20.235.193.141
+```
+
+Executed 100 HTTP requests using PowerShell:
+
+```powershell
+$results = 1..100 | ForEach-Object { (Invoke-WebRequest -Uri "http://20.235.193.141" -UseBasicParsing).Content }; [PSCustomObject]@{Blue=($results | Select-String -Pattern "Demo v2" -AllMatches | Measure-Object).Count; Green=($results | Select-String -Pattern "Demo v3" -AllMatches | Measure-Object).Count}
+```
+
+Observed result:
+
+```text
+Blue  : 88
+Green : 12
+```
+
+**Interpretation:**
+
+The test demonstrated traffic reaching both application versions, with an observed distribution close to the configured 90/10 weights.
+
+The observed request count is not expected to match the configured weights exactly in every sample. Gateway weights describe routing proportions, not guaranteed exact counts.
+
+### 4.7 Comparing the Original LoadBalancer and Gateway API
+
+Two public endpoints were available for validation.
+
+| Endpoint | Public IP | Routing behaviour |
+|---|---|---|
+| Original LoadBalancer Service | `4.187.136.202` | Blue only |
+| Gateway API | `20.235.193.141` | Blue/Green weighted routing |
+
+Original LoadBalancer:
+
+```text
+http://4.187.136.202
+```
+
+This endpoint continued selecting Blue frontend Pods through the existing Kubernetes Service selector.
+
+Gateway API:
+
+```text
+http://20.235.193.141
+```
+
+This endpoint distributed requests between Blue and Green using HTTPRoute weights.
+
+Both endpoints were intentionally retained to demonstrate the difference between traditional Service-based traffic routing and Gateway API traffic management.
+
+### 4.8 Canary Rollback Strategy
+
+If the Green application starts showing errors or unacceptable latency, production traffic can be shifted back to Blue by changing the HTTPRoute weights.
+
+For example:
+
+```yaml
+backendRefs:
+  - name: goal-tracker-frontend
+    port: 80
+    weight: 100
+  - name: goal-tracker-frontend-green
+    port: 3000
+    weight: 0
+```
+
+Apply the updated manifest:
+
+```powershell
+kubectl apply -f .\kubernetes\gateway\canary-httproute.yaml
+```
+
+Verify the route:
+
+```powershell
+kubectl describe httproute goal-tracker-canary -n goal-tracker
+```
+
+This changes traffic distribution without requiring a new image build.
+
+**Important distinction:**
+
+- Canary traffic rollback changes which application version receives traffic.
+- Application rollback changes the deployed image version itself.
+
+The two operations solve related but different problems.
+
+### 4.9 Final Implementation Status
+
+| Item | Status |
+|---|---|
+| AKS Gateway API enablement | Completed |
+| App Routing Istio implementation | Enabled |
+| Gateway API CRDs | Available |
+| GatewayClass | Accepted |
+| Gateway creation | Programmed |
+| Gateway public IP | Available |
+| HTTPRoute creation | Completed |
+| Blue/Green backend references | Resolved |
+| 90/10 Canary weights | Configured |
+| 100-request traffic test | Passed |
+| Blue and Green responses | Verified |
+| Manual rollback configuration | Documented |
+
+### 4.10 Important Learning
+
+- Gateway API provides a Kubernetes-native way to manage traffic routing.
+- Gateway defines the entry point and listeners.
+- HTTPRoute defines how incoming requests are routed to backend services.
+- Backend weights allow gradual traffic distribution between application versions.
+- Canary deployments reduce release risk by exposing a new version to a smaller portion of production traffic.
+- Traffic distribution should be monitored using application errors, response latency, resource utilization and business metrics.
+- A traffic-weight rollback does not require rebuilding application images.
+
+### 4.11 Interview Explanation
+
+"In our AKS project, I implemented Canary deployment using Azure AKS Gateway API with the managed App Routing Istio implementation.
+
+I created a Gateway and an HTTPRoute. The HTTPRoute referenced our existing Blue and Green frontend services and configured a 90/10 traffic split.
+
+Blue continued serving the existing v2 application, while Green served the new v3 version.
+
+I validated the implementation by sending 100 HTTP requests to the Gateway public IP. We observed 88 responses from Blue and 12 from Green, which was close to the configured traffic distribution.
+
+I also verified that the original LoadBalancer continued serving Blue independently.
+
+For rollback, we can update the HTTPRoute weights to 100% Blue and 0% Green, restoring traffic to the existing version without rebuilding the application."
+
+### Evidence to Retain
+
+- AKS Gateway API enablement command and output.
+- GatewayClass Accepted status.
+- Istio control plane Pod status.
+- Gateway manifest and Programmed status.
+- HTTPRoute manifest and Accepted/ResolvedRefs conditions.
+- Gateway public IP and Envoy LoadBalancer Service.
+- PowerShell 100-request traffic distribution result.
+- Screenshots of Blue and Green application versions.
+- Original LoadBalancer versus Gateway endpoint comparison.
+
+---
+
+**Milestone 2 – Advanced Kubernetes Deployment Strategies: Completed**
+
+Implemented and validated:
+
+1. Rolling Update
+2. GitOps-based Rollback
+3. Blue-Green Deployment
+4. Canary Deployment using Gateway API
