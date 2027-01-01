@@ -17,7 +17,7 @@ frontend:
       maxUnavailable: 0
   image:
     repository: portfolioaksacr2026.azurecr.io/goal-tracker-frontend
-    tag: "11"
+    tag: "12"
     pullPolicy: IfNotPresent
   service:
     type: LoadBalancer
@@ -62,7 +62,7 @@ backend:
   replicaCount: 1
   image:
     repository: portfolioaksacr2026.azurecr.io/goal-tracker-backend
-    tag: "11"
+    tag: "12"
     pullPolicy: IfNotPresent
   service:
     type: ClusterIP
