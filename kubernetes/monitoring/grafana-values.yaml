@@ -1,0 +1,7 @@
+persistence:
+  enabled: true
+  type: pvc
+  storageClassName: managed-csi
+  accessModes:
+    - ReadWriteOnce
+  size: 5Gi
