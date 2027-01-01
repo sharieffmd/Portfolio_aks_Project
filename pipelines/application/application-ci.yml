@@ -113,7 +113,7 @@ steps:
         echo "Images successfully pushed:"
         echo "$ACR_LOGIN_SERVER/$(FRONTEND_IMAGE):$(IMAGE_TAG)"
         echo "$ACR_LOGIN_SERVER/$(BACKEND_IMAGE):$(IMAGE_TAG)"
-  # 6. Update Helm image tags in GitHub
+  # 6. Update Helm image tags in GitHub.
   - task: Bash@3
     displayName: 'Update Helm image tags in GitHub'
     inputs:
